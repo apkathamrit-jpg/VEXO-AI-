@@ -1,0 +1,59 @@
+name: Build VEXO APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Make VEXO AI app
+        run: |
+          mkdir -p app/src/main/java/com/vexo/ai
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
+          rootProject.name = "VexoAI"
+          include ':app'
+          EOF
+          cat > build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.5.2' apply false }
+          EOF
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' }
+          android { namespace 'com.vexo.ai'; compileSdk 34
+            defaultConfig { applicationId 'com.vexo.ai'; minSdk 24; targetSdk 34; versionCode 1; versionName '1.0' } }
+          EOF
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="android.permission.INTERNET"/>
+            <application android:label="VEXO AI" android:theme="@android:style/Theme.Material.NoActionBar">
+              <activity android:name=".MainActivity" android:exported="true">
+                <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          EOF
+          cat > app/src/main/java/com/vexo/ai/MainActivity.java <<'EOF'
+          package com.vexo.ai;
+          import android.app.Activity; import android.os.Bundle; import android.webkit.*;
+          import android.speech.tts.TextToSpeech; import java.util.Locale;
+          public class MainActivity extends Activity {
+            TextToSpeech tts;
+            public class Bridge { @JavascriptInterface public void speak(String s){ if(tts!=null) tts.speak(s,TextToSpeech.QUEUE_FLUSH,null,"v"); } }
+            protected void onCreate(Bundle b){ super.onCreate(b);
+              tts=new TextToSpeech(this,st->{ if(st==TextToSpeech.SUCCESS) tts.setLanguage(new Locale("hi","IN")); });
+              WebView w=new WebView(this); w.getSettings().setJavaScriptEnabled(true);
+              w.getSettings().setDomStorageEnabled(true); w.addJavascriptInterface(new Bridge(),"Android");
+              setContentView(w);
+              String h="<meta name=viewport content='width=device-width,initial-scale=1'>"
+              +"<style>body{font-family:sans-serif;background:#0b0b18;color:#fff;margin:0;padding:14px}h1{text-align:center;color:#8b5cf6}input{width:92%;padding:14px;border-radius:14px;font-size:16px;border:0}button{background:linear-gradient(135deg,#7c3aed,#db2777);color:#fff;border:0;padding:14px;margin:5px;border-radius:14px;font-size:15px;width:46%}#out{background:#1c1c30;padding:15px;border-radius:16px;white-space:pre-wrap;margin-top:12px;line-height:1.7}</style>"
+              +"<h1>VEXO AI</h1><input id=topic placeholder='विषय लिखो, जैसे: गरीब लड़का और जादुई पेड़'>"
+              +"<div><button onclick=make(1)>AI Video Creator</button><button onclick=make(2)>3D Cartoon</button>"
+              +"
